@@ -22,6 +22,8 @@ Then:
 1. Open https://discord.com/ in your browser.
 2. Look for the orange button in the top bar near the Help (`?`) icon.
 
+![Orange button location](./docs/orange-button.png)
+
 ## How It Works
 - Uses your auth token to call Discord API endpoints to fetch your guild list and leave selected guilds.
 - Shows servers in a 6-wide grid with icons (or acronym fallback).
