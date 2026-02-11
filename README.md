@@ -12,9 +12,15 @@ This uses Discord private APIs and your auth token. This could violate Discord's
 2. Make sure it is enabled.
 
 ## Install
+Option 1 (recommended): Install from GreasyFork
+- https://greasyfork.org/en/scripts/565980-discord-pig-bulk-leave-servers
+
+Option 2: Manual install (Tampermonkey)
 1. Install `discord-quick-leave.user.js` into Tampermonkey.
-2. Open https://discord.com/ in your browser.
-3. Look for the orange button in the top bar near the Help (`?`) icon.
+
+Then:
+1. Open https://discord.com/ in your browser.
+2. Look for the orange button in the top bar near the Help (`?`) icon.
 
 ## How It Works
 - Uses your auth token to call Discord API endpoints to fetch your guild list and leave selected guilds.
