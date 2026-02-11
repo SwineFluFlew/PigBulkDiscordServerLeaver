@@ -14,11 +14,30 @@
 
   const styles = `
     #${BTN_ID} {
-      position: fixed; bottom: 16px; right: 16px; z-index: 9999;
-      padding: 8px 12px; border-radius: 6px; border: 1px solid #5865f2;
-      background: #5865f2; color: #fff; cursor: pointer; font-size: 13px;
-      box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+      width: 32px;
+      height: 32px;
+      min-width: 32px;
+      min-height: 32px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 0;
+      border-radius: 6px;
+      padding: 0;
+      background: transparent;
+      color: var(--interactive-normal, #b9bbbe);
+      cursor: pointer;
+      user-select: none;
     }
+    #${BTN_ID}:hover {
+      background: var(--background-modifier-hover, rgba(79,84,92,0.16));
+      color: var(--interactive-hover, #dcddde);
+    }
+    #${BTN_ID}.active {
+      color: var(--interactive-active, #fff);
+      background: var(--background-modifier-active, rgba(79,84,92,0.24));
+    }
+    #${BTN_ID} svg { width: 20px; height: 20px; }
     #${UI_ID} {
       position: fixed; top: 60px; right: 20px; width: 320px; max-height: 70vh;
       background: var(--background-primary, #2f3136); color: var(--text-normal, #fff);
@@ -365,7 +384,9 @@
   };
 
   const toggleModal = () => {
-    ui.modal.style.display = ui.modal.style.display === 'none' ? 'block' : 'none';
+    const open = ui.modal.style.display === 'none';
+    ui.modal.style.display = open ? 'block' : 'none';
+    ui.btn.classList.toggle('active', open);
   };
 
   const setLoading = loading => {
@@ -474,9 +495,41 @@
 
     ui.btn = document.createElement('button');
     ui.btn.id = BTN_ID;
-    ui.btn.textContent = 'Leave servers';
+    ui.btn.type = 'button';
+    ui.btn.setAttribute('aria-label', 'Leave servers');
+    ui.btn.title = 'Leave servers';
+    ui.btn.innerHTML = `
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+        <path fill="currentColor" d="M10 7a1 1 0 0 1 1-1h7a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3h-7a1 1 0 1 1 0-2h7a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1h-7a1 1 0 0 1-1-1Z"/>
+        <path fill="currentColor" d="M11.7 16.3a1 1 0 0 1-1.4 1.4l-4-4a1 1 0 0 1 0-1.4l4-4a1 1 0 0 1 1.4 1.4L9.4 12H15a1 1 0 1 1 0 2H9.4l2.3 2.3Z"/>
+      </svg>
+    `;
     ui.btn.onclick = toggleModal;
-    document.body.appendChild(ui.btn);
+
+    const mountBtn = () => {
+      const helpBtn = document.querySelector('div[aria-label="Help"][role="button"]');
+      const helpAnchor = helpBtn?.closest('a') || null;
+      const trailing =
+        helpAnchor?.parentElement ||
+        document.querySelector('div[class^="bar_"] div[class^="trailing_"]') ||
+        document.querySelector('div[class*="bar_"] div[class*="trailing_"]') ||
+        null;
+
+      if (trailing) {
+        if (helpAnchor && helpAnchor.parentElement === trailing) {
+          if (ui.btn.parentElement !== trailing || ui.btn.nextSibling !== helpAnchor) {
+            trailing.insertBefore(ui.btn, helpAnchor);
+          }
+        } else {
+          if (ui.btn.parentElement !== trailing) trailing.appendChild(ui.btn);
+        }
+        return true;
+      }
+      if (!ui.btn.parentElement) document.body.appendChild(ui.btn);
+      return false;
+    };
+
+    mountBtn();
 
     ui.modal = document.createElement('div');
     ui.modal.id = UI_ID;
@@ -564,6 +617,27 @@
     };
 
     setTimeout(() => maybeAutoPopulate('startup'), 50);
+
+    const root = document.querySelector('#app-mount') || document.body;
+    let obsThrottle = 0;
+    const obs = new MutationObserver(() => {
+      if (obsThrottle) return;
+      obsThrottle = window.setTimeout(() => {
+        obsThrottle = 0;
+        const helpBtn = document.querySelector('div[aria-label="Help"][role="button"]');
+        const helpAnchor = helpBtn?.closest('a') || null;
+        const trailing =
+          helpAnchor?.parentElement ||
+          document.querySelector('div[class^="bar_"] div[class^="trailing_"]') ||
+          document.querySelector('div[class*="bar_"] div[class*="trailing_"]') ||
+          null;
+        if (trailing && ui.btn.parentElement !== trailing) {
+          if (helpAnchor && helpAnchor.parentElement === trailing) trailing.insertBefore(ui.btn, helpAnchor);
+          else trailing.appendChild(ui.btn);
+        }
+      }, 1000);
+    });
+    obs.observe(root, { childList: true, subtree: true });
   };
 
   const waitForApp = setInterval(() => {
