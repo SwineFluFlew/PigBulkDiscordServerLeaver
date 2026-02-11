@@ -1,19 +1,34 @@
-# PigBulkDiscordServerLeaver
+# Discord Pig - Bulk Leave Servers
 
-Tampermonkey userscript to list your Discord servers, multi-select them, and leave individually or all at once.
+Tampermonkey userscript that adds a toolbar button to Discord Web for bulk leaving servers.
 
-> ⚠️ Uses Discord private APIs and your auth token. This likely violates Discord's Terms of Service and may risk your account. Use at your own risk, ideally on a throwaway/test account.
+![Discord Pig UI preview](./image.png)
+
+## Warning
+This uses Discord private APIs and your auth token. This could violate Discord's Terms of Service and may risk your account. Use at your own risk.
+
+## Install Tampermonkey
+1. Install Tampermonkey for your browser: https://www.tampermonkey.net/
+2. Make sure it is enabled.
+
+## Install
+1. Install `discord-quick-leave.user.js` into Tampermonkey.
+2. Open https://discord.com/ in your browser.
+3. Look for the orange button in the top bar near the Help (`?`) icon.
+
+## How It Works
+- Uses your auth token to call Discord API endpoints to fetch your guild list and leave selected guilds.
+- Shows servers in a 6-wide grid with icons (or acronym fallback).
+- Includes basic rate-limit handling (429 retry).
 
 ## Usage
-1. Install the userscript file `discord-quick-leave.user.js` in Tampermonkey.
-2. Open https://discord.com/ in the browser.
-3. Click the floating “Leave servers” button (bottom-right).
-4. Click “Refresh list” to load your guilds (token is pulled from localStorage/webpack).
-5. Select servers and click “Leave selected”, or click “Leave ALL”.
-6. The log area in the modal shows progress; basic rate-limit retry is built in.
+- Auth token should load automatically. If it does not, click `Get token`.
+- If the token field is filled, click `Use token`, then click `Refresh list`.
+- If neither works, you will need to find your auth token manually, paste it, and click `Use token`.
+- Select the servers you want to leave and click `Leave selected`.
 
 ## Notes
-- Fetches up to 200 guilds; adjust the API call if you need more.
-- Handles simple 429s with a retry-after delay, then retries once recursively.
-- Token is read locally; nothing is stored or sent elsewhere.
+- The token field is masked by default. You can unmask it with the checkbox.
+- `/users/@me/guilds` is paginated (200 per request); the script fetches multiple pages as needed.
+- Some stale folder entries may be ignored (Discord can keep folder metadata after you leave a guild).
 

@@ -1,8 +1,11 @@
 // ==UserScript==
-// @name         Discord Quick Leave Servers
-// @namespace    https://example.com
+// @name         Discord Pig - Bulk Leave Servers
+// @namespace    https://github.com/SwineFluFlew/PigBulkDiscordServerLeaver
 // @version      0.1.0
 // @description  List, multi-select, and leave Discord servers quickly
+// @license      MIT
+// @homepageURL  https://github.com/SwineFluFlew/PigBulkDiscordServerLeaver
+// @supportURL   https://github.com/SwineFluFlew/PigBulkDiscordServerLeaver/issues
 // @match        https://*.discord.com/*
 // @run-at       document-idle
 // @grant        none
@@ -14,10 +17,10 @@
 
   const styles = `
     #${BTN_ID} {
-      width: 32px;
-      height: 32px;
-      min-width: 32px;
-      min-height: 32px;
+      width: 36px;
+      height: 36px;
+      min-width: 36px;
+      min-height: 36px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -25,31 +28,81 @@
       border-radius: 6px;
       padding: 0;
       background: transparent;
-      color: var(--interactive-normal, #b9bbbe);
+      color: #ff7a18;
       cursor: pointer;
       user-select: none;
+      position: relative;
     }
     #${BTN_ID}:hover {
-      background: var(--background-modifier-hover, rgba(79,84,92,0.16));
-      color: var(--interactive-hover, #dcddde);
+      background: rgba(255, 122, 24, 0.18);
+      color: #ff9a4a;
     }
     #${BTN_ID}.active {
-      color: var(--interactive-active, #fff);
-      background: var(--background-modifier-active, rgba(79,84,92,0.24));
+      color: #fff;
+      background: #ff7a18;
     }
-    #${BTN_ID} svg { width: 20px; height: 20px; }
+    #${BTN_ID} svg { width: 22px; height: 22px; }
+    #${BTN_ID}::after {
+      content: attr(data-tooltip);
+      position: absolute;
+      top: 38px;
+      right: 0;
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: rgba(0,0,0,0.85);
+      color: #fff;
+      font-size: 12px;
+      line-height: 12px;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(-2px);
+      transition: opacity 120ms ease, transform 120ms ease;
+      z-index: 10001;
+    }
+    #${BTN_ID}:hover::after { opacity: 1; transform: translateY(0); }
     #${UI_ID} {
-      position: fixed; top: 60px; right: 20px; width: 320px; max-height: 70vh;
+      position: fixed; top: 50%; left: 50%; width: 320px; max-height: 70vh;
       background: var(--background-primary, #2f3136); color: var(--text-normal, #fff);
       border: 1px solid #202225; border-radius: 8px; padding: 12px;
       box-shadow: 0 12px 32px rgba(0,0,0,0.35); z-index: 10000; display: none;
       overflow: hidden; font-size: 13px;
+      transform: translate(-50%, -50%);
+      height: 80vh;
+      flex-direction: column;
     }
+    #${UI_ID}.open { display: flex; }
     #${UI_ID} header { display: flex; align-items: center; margin-bottom: 8px; gap: 8px; }
     #${UI_ID} header h3 { margin: 0; font-size: 14px; }
+    #${UI_ID} .dq-count { font-size: 12px; opacity: 0.85; }
+    #${UI_ID} .dq-spinner {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.25);
+      border-top-color: rgba(255,255,255,0.9);
+      animation: dqspin 0.8s linear infinite;
+      display: none;
+    }
+    @keyframes dqspin { to { transform: rotate(360deg); } }
     #${UI_ID} .actions { display: flex; gap: 6px; margin: 8px 0; flex-wrap: wrap; align-items: center; }
     #${UI_ID} .actions .spacer { flex: 1; }
     #${UI_ID} .mask-toggle { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+    #${UI_ID} #dqtoken.masked { -webkit-text-security: disc; }
+    #${UI_ID} .dq-group {
+      width: 100%;
+      box-sizing: border-box;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding: 8px;
+      border-top: 2px solid rgba(255,255,255,0.12);
+      border-left: 2px solid rgba(255,255,255,0.12);
+      border-right: 4px solid rgba(0,0,0,0.55);
+      border-bottom: 4px solid rgba(0,0,0,0.55);
+      border-radius: 0;
+      background: rgba(0,0,0,0.18);
+    }
     #${UI_ID} button { cursor: pointer; border: 1px solid #555; border-radius: 6px; padding: 6px 10px; background: #3a3d42; color: #fff; }
     #${UI_ID} button.primary { background: #5865f2; border-color: #5865f2; }
     #${UI_ID} button.danger { background: #d83c3e; border-color: #d83c3e; }
@@ -59,12 +112,13 @@
     /* Guild grid */
     #${UI_ID} #dqlist {
       margin: 0; padding: 0;
-      max-height: 56vh;
       overflow: auto;
       display: grid;
       grid-template-columns: repeat(6, minmax(0, 1fr));
       gap: 8px;
       align-content: start;
+      flex: 1 1 auto;
+      min-height: 0;
     }
     #${UI_ID} .dq-guild {
       position: relative;
@@ -80,18 +134,20 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: flex-start;
+      justify-content: center;
       gap: 6px;
       user-select: none;
     }
     #${UI_ID} .dq-guild:hover {
       background: rgba(255,255,255,0.06);
-      transform: translate(-1px, -1px);
     }
-    #${UI_ID} .dq-guild:active {
-      transform: translate(1px, 1px);
-      border-right-width: 3px;
-      border-bottom-width: 3px;
+    #${UI_ID} .dq-guild.selected {
+      background: rgba(255, 122, 24, 0.18);
+      border-top-color: rgba(255, 190, 140, 0.35);
+      border-left-color: rgba(255, 190, 140, 0.35);
+      border-right-color: rgba(0,0,0,0.65);
+      border-bottom-color: rgba(0,0,0,0.65);
+      box-shadow: inset 0 0 0 2px rgba(255, 122, 24, 0.35);
     }
 
     /* Retro checkbox */
@@ -144,6 +200,7 @@
       overflow: hidden;
       word-break: break-word;
     }
+    #${UI_ID} .dq-log-hint { color: #ff7a18; }
     #${UI_ID} .log { margin-top: 8px; max-height: 100px; overflow: auto; background: rgba(0,0,0,0.25); padding: 6px; border-radius: 6px; font-family: monospace; font-size: 12px; }
   `;
 
@@ -155,6 +212,7 @@
     document.head.appendChild(s);
   };
 
+  // Token is kept in-memory and (optionally) per-tab sessionStorage.
   const TOKEN_KEY = 'dqleave_token';
   let manualToken = null;
   let observedToken = null;
@@ -255,6 +313,7 @@
     return null;
   };
 
+  // Thin wrapper around fetch with auth + basic rate-limit retry.
   const apiFetch = async (path, opts = {}) => {
     const token = getToken();
     if (!token) throw new Error('Token not found');
@@ -306,12 +365,7 @@
     return { folders, folderGuildIds };
   };
 
-  const fetchGuildById = async guildId => {
-    const resp = await apiFetch(`/guilds/${guildId}`);
-    const g = await resp.json();
-    return { id: g.id, name: g.name, icon: g.icon };
-  };
-
+  // Fetch all guilds via pagination (limit is 200 per request).
   const fetchAllGuilds = async () => {
     const out = [];
     let before = null;
@@ -344,18 +398,7 @@
     try {
       const { folderGuildIds } = await fetchGuildFolders();
       const missing = Array.from(folderGuildIds).filter(id => !byId.has(id));
-      if (missing.length) {
-        logLine(`Found ${missing.length} servers only in folders; fetching…`);
-      }
-      for (const id of missing) {
-        try {
-          const g = await fetchGuildById(id);
-          if (g?.id) byId.set(g.id, g);
-        } catch (e) {
-          logLine(`Failed to load guild ${id}: ${e.message}`);
-        }
-        await new Promise(r => setTimeout(r, 250));
-      }
+      if (missing.length) logLine(`Ignoring ${missing.length} stale folder entries.`);
     } catch (_e) {
     }
 
@@ -373,19 +416,23 @@
     modal: null,
     list: null,
     log: null,
+    spinner: null,
+    tokenInput: null,
+    count: null,
   };
 
-  const logLine = msg => {
+  const logLine = (msg, cls) => {
     if (!ui.log) return;
     const line = document.createElement('div');
+    if (cls) line.className = cls;
     line.textContent = msg;
     ui.log.appendChild(line);
     ui.log.scrollTop = ui.log.scrollHeight;
   };
 
   const toggleModal = () => {
-    const open = ui.modal.style.display === 'none';
-    ui.modal.style.display = open ? 'block' : 'none';
+    const open = !ui.modal.classList.contains('open');
+    ui.modal.classList.toggle('open', open);
     ui.btn.classList.toggle('active', open);
   };
 
@@ -394,6 +441,7 @@
     ui.modal.querySelectorAll('button').forEach(b => {
       b.disabled = loading;
     });
+    if (ui.spinner) ui.spinner.style.display = loading ? 'inline-block' : 'none';
   };
 
   const renderList = guilds => {
@@ -404,6 +452,9 @@
       const cb = document.createElement('input');
       cb.type = 'checkbox';
       cb.value = g.id;
+      cb.addEventListener('change', () => {
+        item.classList.toggle('selected', cb.checked);
+      });
 
       const iconWrap = document.createElement('div');
       iconWrap.className = 'dq-icon';
@@ -445,11 +496,13 @@
       ui.list.textContent = 'Token missing. Click "Get token" or paste it above.';
       return;
     }
+    if (ui.tokenInput && !ui.tokenInput.value) ui.tokenInput.value = tok;
     setLoading(true);
     ui.list.textContent = 'Loading…';
     try {
       const guilds = await fetchAllGuilds();
       renderList(guilds);
+      if (ui.count) ui.count.textContent = `Total Servers Found: ${guilds.length}`;
       logLine(`Loaded ${guilds.length} servers.`);
     } catch (e) {
       logLine(`Error: ${e.message}`);
@@ -493,11 +546,13 @@
     if (document.getElementById(BTN_ID)) return;
     addStyles();
 
+    // Button mounts into Discord's top bar (near Help).
     ui.btn = document.createElement('button');
     ui.btn.id = BTN_ID;
     ui.btn.type = 'button';
-    ui.btn.setAttribute('aria-label', 'Leave servers');
-    ui.btn.title = 'Leave servers';
+    ui.btn.setAttribute('aria-label', 'Discord Pig - Bulk Leave Servers');
+    ui.btn.title = 'Discord Pig - Bulk Leave Servers';
+    ui.btn.setAttribute('data-tooltip', 'Discord Pig - Bulk Leave Servers');
     ui.btn.innerHTML = `
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
         <path fill="currentColor" d="M10 7a1 1 0 0 1 1-1h7a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3h-7a1 1 0 1 1 0-2h7a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1h-7a1 1 0 0 1-1-1Z"/>
@@ -534,14 +589,14 @@
     ui.modal = document.createElement('div');
     ui.modal.id = UI_ID;
     ui.modal.innerHTML = `
-      <header><h3>Leave servers</h3><span style="flex:1"></span><button id="dqclose">×</button></header>
-      <div class="actions">
+      <header><h3>Discord Pig - Bulk Leave Servers</h3><div id="dqspinner" class="dq-spinner"></div><span style="flex:1"></span><div id="dqcount" class="dq-count">Total Servers Found: 0</div><button id="dqclose">×</button></header>
+      <div class="dq-group">
         <button class="primary" id="dqrefresh">Refresh list</button>
         <button id="dqselectall">Select all</button>
         <button class="danger" id="dqleave">Leave selected</button>
       </div>
       <div class="actions">
-        <input id="dqtoken" type="password" style="flex:1; min-width: 140px;" placeholder="Paste token manually" />
+        <input id="dqtoken" type="text" style="flex:1; min-width: 140px;" placeholder="Paste token manually" autocomplete="off" autocapitalize="off" spellcheck="false" name="dqleave_token" data-lpignore="true" data-1p-ignore="true" />
         <button id="dqgettoken">Get token</button>
         <button id="dqsettoken">Use token</button>
         <span class="spacer"></span>
@@ -557,6 +612,10 @@
 
     ui.list = ui.modal.querySelector('#dqlist');
     ui.log = ui.modal.querySelector('#dqlog');
+    ui.spinner = ui.modal.querySelector('#dqspinner');
+    ui.count = ui.modal.querySelector('#dqcount');
+
+    logLine('Usage: Your auth token should load automatically. If it does not, click \'Get token\'. If the token field is filled, click \'Use token\', then click \'Refresh list\'. If neither works, you will need to find your auth token manually. Select the servers you want to leave and click \'Leave selected\'.', 'dq-log-hint');
 
     ui.modal.querySelector('#dqclose').onclick = toggleModal;
     ui.modal.querySelector('#dqrefresh').onclick = handleRefresh;
@@ -567,9 +626,10 @@
       boxes.forEach(cb => (cb.checked = !allChecked));
     };
     const tokenInput = ui.modal.querySelector('#dqtoken');
+    ui.tokenInput = tokenInput;
     const maskCb = ui.modal.querySelector('#dqmasktoken');
     const applyMask = () => {
-      tokenInput.type = maskCb.checked ? 'password' : 'text';
+      tokenInput.classList.toggle('masked', !!maskCb.checked);
     };
     maskCb.onchange = applyMask;
     applyMask();
@@ -616,7 +676,24 @@
       maybeAutoPopulate('token set');
     };
 
-    setTimeout(() => maybeAutoPopulate('startup'), 50);
+    const autoLoad = () => {
+      let tries = 0;
+      const tick = () => {
+        tries++;
+        const tok = getToken(false);
+        if (tok && ui.tokenInput && !ui.tokenInput.value) ui.tokenInput.value = tok;
+        const already = ui.list.querySelector('.dq-guild');
+        if (tok && !already) {
+          maybeAutoPopulate(`startup #${tries}`);
+          return;
+        }
+        if (already) return;
+        if (tries >= 12) return;
+        setTimeout(tick, 500);
+      };
+      setTimeout(tick, 250);
+    };
+    autoLoad();
 
     const root = document.querySelector('#app-mount') || document.body;
     let obsThrottle = 0;
