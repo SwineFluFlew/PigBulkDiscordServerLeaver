@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Discord Pig - Bulk Leave Servers
 // @namespace    https://github.com/SwineFluFlew/PigBulkDiscordServerLeaver
-// @version      0.1.0
+// @version      0.1.1
 // @description  List, multi-select, and leave Discord servers quickly
 // @license      MIT
 // @homepageURL  https://github.com/SwineFluFlew/PigBulkDiscordServerLeaver
@@ -88,7 +88,11 @@
     #${UI_ID} .actions { display: flex; gap: 6px; margin: 8px 0; flex-wrap: wrap; align-items: center; }
     #${UI_ID} .actions .spacer { flex: 1; }
     #${UI_ID} .mask-toggle { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-    #${UI_ID} #dqtoken.masked { -webkit-text-security: disc; }
+    #${UI_ID} .dq-token-wrap { flex: 1; min-width: 140px; }
+    #${UI_ID} .dq-token-wrap input { width: 100%; }
+    #${UI_ID} #dqtokenPass { display: none; }
+    #${UI_ID} .dq-token-wrap.masked #dqtokenText { display: none; }
+    #${UI_ID} .dq-token-wrap.masked #dqtokenPass { display: block; }
     #${UI_ID} .dq-group {
       width: 100%;
       box-sizing: border-box;
@@ -417,7 +421,6 @@
     list: null,
     log: null,
     spinner: null,
-    tokenInput: null,
     count: null,
   };
 
@@ -496,7 +499,10 @@
       ui.list.textContent = 'Token missing. Click "Get token" or paste it above.';
       return;
     }
-    if (ui.tokenInput && !ui.tokenInput.value) ui.tokenInput.value = tok;
+    if (ui.tokenInputText && !ui.tokenInputText.value && !ui.tokenInputPass.value) {
+      ui.tokenInputText.value = tok;
+      ui.tokenInputPass.value = tok;
+    }
     setLoading(true);
     ui.list.textContent = 'Loading…';
     try {
@@ -596,7 +602,10 @@
         <button class="danger" id="dqleave">Leave selected</button>
       </div>
       <div class="actions">
-        <input id="dqtoken" type="text" style="flex:1; min-width: 140px;" placeholder="Paste token manually" autocomplete="off" autocapitalize="off" spellcheck="false" name="dqleave_token" data-lpignore="true" data-1p-ignore="true" />
+        <div id="dqtokenWrap" class="dq-token-wrap masked">
+          <input id="dqtokenText" type="text" placeholder="Paste token manually" autocomplete="off" autocapitalize="off" spellcheck="false" name="dqleave_token_text" data-lpignore="true" data-1p-ignore="true" />
+          <input id="dqtokenPass" type="password" placeholder="Paste token manually" autocomplete="new-password" autocapitalize="off" spellcheck="false" name="dqleave_token_pass" data-lpignore="true" data-1p-ignore="true" />
+        </div>
         <button id="dqgettoken">Get token</button>
         <button id="dqsettoken">Use token</button>
         <span class="spacer"></span>
@@ -623,13 +632,17 @@
     ui.modal.querySelector('#dqselectall').onclick = () => {
       const boxes = ui.list.querySelectorAll('input[type=checkbox]');
       const allChecked = Array.from(boxes).every(cb => cb.checked);
-      boxes.forEach(cb => (cb.checked = !allChecked));
+      boxes.forEach(cb => {
+        cb.checked = !allChecked;
+        cb.dispatchEvent(new Event('change', { bubbles: true }));
+      });
     };
-    const tokenInput = ui.modal.querySelector('#dqtoken');
-    ui.tokenInput = tokenInput;
+    ui.tokenWrap = ui.modal.querySelector('#dqtokenWrap');
+    ui.tokenInputText = ui.modal.querySelector('#dqtokenText');
+    ui.tokenInputPass = ui.modal.querySelector('#dqtokenPass');
     const maskCb = ui.modal.querySelector('#dqmasktoken');
     const applyMask = () => {
-      tokenInput.classList.toggle('masked', !!maskCb.checked);
+      ui.tokenWrap.classList.toggle('masked', !!maskCb.checked);
     };
     maskCb.onchange = applyMask;
     applyMask();
@@ -643,7 +656,24 @@
     };
 
     const savedTok = getToken(false);
-    if (savedTok) tokenInput.value = savedTok;
+    if (savedTok) {
+      ui.tokenInputText.value = savedTok;
+      ui.tokenInputPass.value = savedTok;
+    }
+    const syncTokenInputs = val => {
+      ui.tokenInputText.value = val;
+      ui.tokenInputPass.value = val;
+    };
+    ui.tokenInputText.addEventListener('input', () => {
+      const v = ui.tokenInputText.value;
+      ui.tokenInputPass.value = v;
+      manualToken = v;
+    });
+    ui.tokenInputPass.addEventListener('input', () => {
+      const v = ui.tokenInputPass.value;
+      ui.tokenInputText.value = v;
+      manualToken = v;
+    });
     ui.modal.querySelector('#dqgettoken').onclick = () => {
       try {
         const t = fillToken();
@@ -651,7 +681,7 @@
           logLine('Could not get token automatically.');
           return;
         }
-        tokenInput.value = t;
+        syncTokenInputs(t);
         manualToken = t;
         try {
           sessionStorage.setItem(TOKEN_KEY, t);
@@ -663,12 +693,13 @@
       }
     };
     ui.modal.querySelector('#dqsettoken').onclick = () => {
-      const val = tokenInput.value.trim();
+      const val = (manualToken || ui.tokenInputText.value || ui.tokenInputPass.value).trim();
       if (!val) {
         logLine('Token empty.');
         return;
       }
       manualToken = val;
+      syncTokenInputs(val);
       try {
         sessionStorage.setItem(TOKEN_KEY, val);
       } catch {}
@@ -681,7 +712,10 @@
       const tick = () => {
         tries++;
         const tok = getToken(false);
-        if (tok && ui.tokenInput && !ui.tokenInput.value) ui.tokenInput.value = tok;
+        if (tok && !ui.tokenInputText.value && !ui.tokenInputPass.value) {
+          ui.tokenInputText.value = tok;
+          ui.tokenInputPass.value = tok;
+        }
         const already = ui.list.querySelector('.dq-guild');
         if (tok && !already) {
           maybeAutoPopulate(`startup #${tries}`);
